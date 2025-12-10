@@ -1,0 +1,70 @@
+- name: Update apt cache
+  apt:
+    update_cache: yes
+  become: yes
+
+- name: Install dependencies
+  apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+    state: present
+  become: yes
+
+- name: Add Docker GPG key
+  apt_key:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    state: present
+  become: yes
+
+- name: Add Docker repository
+  apt_repository:
+    repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_lsb.codename }} stable"
+  become: yes
+
+- name: Install docker
+  apt:
+    name: docker-ce
+    state: present
+  become: yes
+
+- name: Ensure docker service is running
+  service:
+    name: docker
+    state: started
+    enabled: yes
+  become: yes
+
+- name: Pull Dokploy image
+  docker_image:
+    name: "{{ dokploy_image }}"
+    source: pull
+
+- name: Run Dokploy container
+  docker_container:
+    name: dokploy
+    image: "{{ dokploy_image }}"
+    state: started
+    restart_policy: always
+    ports:
+      - "8080:8080"
+    env:
+      DATABASE_URL: "{{ dokploy_database_url | default('postgres://user:pass@localhost:5432/dokploy') }}"
+  become: yes
+
+- name: Wait for Dokploy to be reachable
+  uri:
+    url: "http://{{ ansible_host }}:8080/"
+    status_code: 200
+    timeout: 30
+  register: dokply_check
+  retries: 5
+  delay: 5
+  until: dokply_check.status == 200
+
+- name: Show access URL
+  debug:
+    msg: "Dokploy is available at http://{{ ansible_host }}:8080"

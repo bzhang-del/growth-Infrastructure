@@ -1,0 +1,5 @@
+- name: Deploy Dokploy to Dev
+  hosts: dev
+  become: yes
+  roles:
+    - dokploy

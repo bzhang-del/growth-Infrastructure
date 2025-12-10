@@ -1,0 +1,2 @@
+dokploy_image: "your-dokploy-image:latest"
+dokploy_database_url: ""
